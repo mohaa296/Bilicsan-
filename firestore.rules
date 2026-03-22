@@ -1,0 +1,161 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: userId (uid)
+    // Fields:
+    //   - uid: string (required)
+    //   - email: string (required)
+    //   - displayName: string (optional)
+    //   - role: string (required, 'user' or 'admin')
+    //   - createdAt: timestamp (required)
+    //
+    // Collection: jobs
+    // Document ID: jobId
+    // Fields:
+    //   - id: string (required)
+    //   - title: string (required)
+    //   - description: string (required)
+    //   - budget: number (required)
+    //   - category: string (required)
+    //   - authorId: string (required)
+    //   - authorName: string (required)
+    //   - createdAt: timestamp (required)
+    //   - status: string (required, 'open' or 'closed')
+    //
+    // Collection: products
+    // Document ID: productId
+    // Fields:
+    //   - id: string (required)
+    //   - name: string (required)
+    //   - price: number (required)
+    //   - description: string (required)
+    //   - imageUrl: string (required)
+    //   - sellerId: string (required)
+    //   - sellerName: string (required)
+    //   - affiliateLink: string (required)
+    //   - createdAt: timestamp (required)
+    //
+    // Collection: earnings
+    // Document ID: userId
+    // Fields:
+    //   - userId: string (required)
+    //   - totalEarnings: number (required)
+    //   - affiliateClicks: number (required)
+    //   - sales: number (required)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+          (request.auth.token.email == "maxmaadcabdi197@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    // Domain Validators
+    function isValidUser(data) {
+      return hasRequiredFields(['uid', 'email', 'role', 'createdAt']) &&
+             hasOnlyAllowedFields(['uid', 'email', 'displayName', 'role', 'createdAt']) &&
+             data.uid == request.auth.uid &&
+             data.email == request.auth.token.email &&
+             data.role in ['user', 'admin'] &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidJob(data) {
+      return hasRequiredFields(['id', 'title', 'description', 'budget', 'category', 'authorId', 'authorName', 'createdAt', 'status']) &&
+             hasOnlyAllowedFields(['id', 'title', 'description', 'budget', 'category', 'authorId', 'authorName', 'createdAt', 'status']) &&
+             data.title is string && data.title.size() > 0 && data.title.size() < 200 &&
+             data.description is string && data.description.size() > 0 && data.description.size() < 5000 &&
+             data.budget is number && data.budget >= 0 &&
+             data.authorId == request.auth.uid &&
+             data.status in ['open', 'closed'] &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidProduct(data) {
+      return hasRequiredFields(['id', 'name', 'price', 'description', 'imageUrl', 'sellerId', 'sellerName', 'affiliateLink', 'createdAt']) &&
+             hasOnlyAllowedFields(['id', 'name', 'price', 'description', 'imageUrl', 'sellerId', 'sellerName', 'affiliateLink', 'createdAt']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 200 &&
+             data.price is number && data.price >= 0 &&
+             data.sellerId == request.auth.uid &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidEarning(data) {
+      return hasRequiredFields(['userId', 'totalEarnings', 'affiliateClicks', 'sales']) &&
+             hasOnlyAllowedFields(['userId', 'totalEarnings', 'affiliateClicks', 'sales']) &&
+             data.userId == request.auth.uid &&
+             data.totalEarnings is number &&
+             data.affiliateClicks is number &&
+             data.sales is number;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow create: if isOwner(userId) && isValidUser(request.resource.data);
+      allow update: if isOwner(userId) && isValidUser(request.resource.data) && 
+                    request.resource.data.role == resource.data.role; // Role cannot be changed by user
+      allow delete: if isAdmin();
+    }
+
+    match /jobs/{jobId} {
+      allow read: if true; // Jobs are public
+      allow create: if isAuthenticated() && isValidJob(request.resource.data);
+      allow update: if isAuthenticated() && (request.auth.uid == resource.data.authorId || isAdmin()) && isValidJob(request.resource.data);
+      allow delete: if isAuthenticated() && (request.auth.uid == resource.data.authorId || isAdmin());
+    }
+
+    match /products/{productId} {
+      allow read: if true; // Products are public
+      allow create: if isAuthenticated() && isValidProduct(request.resource.data);
+      allow update: if isAuthenticated() && (request.auth.uid == resource.data.sellerId || isAdmin()) && isValidProduct(request.resource.data);
+      allow delete: if isAuthenticated() && (request.auth.uid == resource.data.sellerId || isAdmin());
+    }
+
+    match /earnings/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId) && isValidEarning(request.resource.data);
+      allow update: if (isOwner(userId) || isAdmin()) && isValidEarning(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /affiliateRequests/{requestId} {
+      allow read: if isAuthenticated() && (request.auth.uid == resource.data.userId || isAdmin());
+      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
+      allow update: if isAdmin();
+      allow delete: if isAuthenticated() && (request.auth.uid == resource.data.userId || isAdmin());
+    }
+  }
+}

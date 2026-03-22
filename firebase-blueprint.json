@@ -1,0 +1,101 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile information",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "role": { "type": "string", "enum": ["user", "admin"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email"]
+    },
+    "Job": {
+      "title": "Job",
+      "description": "Job listing information",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "budget": { "type": "number" },
+        "category": { "type": "string" },
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "status": { "type": "string", "enum": ["open", "closed"] }
+      },
+      "required": ["title", "description", "budget", "authorId"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Affiliate product information",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "price": { "type": "number" },
+        "description": { "type": "string" },
+        "imageUrl": { "type": "string" },
+        "sellerId": { "type": "string" },
+        "sellerName": { "type": "string" },
+        "affiliateLink": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "price", "description", "sellerId", "affiliateLink"]
+    },
+    "Earning": {
+      "title": "Earning",
+      "description": "User earnings information",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "totalEarnings": { "type": "number" },
+        "affiliateClicks": { "type": "number" },
+        "sales": { "type": "number" }
+      },
+      "required": ["userId"]
+    },
+    "AffiliateRequest": {
+      "title": "AffiliateRequest",
+      "description": "Request for affiliate link",
+      "type": "object",
+      "properties": {
+        "fullName": { "type": "string" },
+        "gmail": { "type": "string" },
+        "country": { "type": "string" },
+        "city": { "type": "string" },
+        "age": { "type": "number" },
+        "jobWanted": { "type": "string" },
+        "userId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fullName", "gmail", "country", "city", "age", "jobWanted", "userId"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles"
+    },
+    "/jobs/{jobId}": {
+      "schema": "Job",
+      "description": "Job listings"
+    },
+    "/products/{productId}": {
+      "schema": "Product",
+      "description": "Affiliate products"
+    },
+    "/earnings/{userId}": {
+      "schema": "Earning",
+      "description": "User earnings"
+    },
+    "/affiliateRequests/{requestId}": {
+      "schema": "AffiliateRequest",
+      "description": "Affiliate link requests"
+    }
+  }
+}
